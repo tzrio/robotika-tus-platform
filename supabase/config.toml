@@ -1,0 +1,7 @@
+# Supabase CLI Configuration (Staging / Local Preparation — Phase 4B.2)
+# Do NOT run db push or migrations until Phase 4B.3 is explicitly approved.
+
+project_id = "robotika-tus-staging"
+
+[db]
+major_version = 15

@@ -1,0 +1,147 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/manrope";
+
+/*
+ * Robotika TUS design tokens ("Industrial Engineering").
+ * Components must use these semantic tokens, never raw hex values.
+ * See docs/INFORMATION_ARCHITECTURE.md §3.
+ */
+@theme {
+  /* Palette */
+  --color-graphite-950: #0f1113;
+  --color-graphite-900: #16191c;
+  --color-graphite-800: #1f2327;
+  --color-graphite-700: #2b3036;
+  --color-graphite-600: #3a4047;
+  --color-charcoal-500: #5a626a;
+  --color-charcoal-400: #7b838b;
+  --color-neutral-300: #c9cdd1;
+  --color-neutral-200: #dfe2e4;
+  --color-neutral-100: #ebedee;
+  --color-offwhite: #f5f5f3;
+
+  --color-signal-700: #a31f17;
+  --color-signal-600: #c8281e;
+  --color-signal-500: #dc3b30;
+  --color-signal-100: #fbe9e7;
+
+  /* Semantic: status only */
+  --color-ok-700: #1f6b3b;
+  --color-ok-100: #e3f2e8;
+  --color-warn-700: #8a5a00;
+  --color-warn-100: #fbf0d4;
+  --color-info-700: #1f5a8a;
+  --color-info-100: #e1eefa;
+
+  /* Semantic surfaces */
+  --color-canvas: var(--color-offwhite);
+  --color-surface: #ffffff;
+  --color-ink: var(--color-graphite-900);
+  --color-muted: var(--color-charcoal-500);
+  --color-line: var(--color-neutral-200);
+  --color-line-strong: var(--color-neutral-300);
+  --color-accent: var(--color-signal-600);
+
+  /* Typography */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Shape: sharp-leaning */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+
+  --shadow-pop: 0 8px 24px -6px rgb(15 17 19 / 0.18), 0 0 0 1px rgb(15 17 19 / 0.06);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal-600);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-signal-600);
+    color: #fff;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  /* Schematic hairline grid for dark hero surfaces */
+  .bg-schematic {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-schematic-light {
+    background-image:
+      linear-gradient(to right, rgb(15 17 19 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(15 17 19 / 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  /* Corner crosshair marks – used on featured panels */
+  .crosshair {
+    position: relative;
+  }
+  .crosshair::before,
+  .crosshair::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: var(--color-signal-600);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .crosshair::before {
+    top: -1px;
+    left: -1px;
+    border-width: 2px 0 0 2px;
+  }
+  .crosshair::after {
+    right: -1px;
+    bottom: -1px;
+    border-width: 0 2px 2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
