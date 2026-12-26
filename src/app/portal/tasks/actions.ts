@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  isPreviewReadOnlyEnvironment,
+  PREVIEW_READ_ONLY_ERROR_MESSAGE,
+} from "@/lib/security/preview-guard";
 import { checkServerPermission, getVerifiedServerSession } from "@/lib/supabase/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionFeedback } from "../events/actions";
@@ -19,6 +23,10 @@ export async function updateTaskStatusAction(
   _prev: ActionFeedback,
   formData: FormData
 ): Promise<ActionFeedback> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
   const session = await getVerifiedServerSession();
   if (!session || !(await checkServerPermission("tasks.update"))) {
     return { status: "error", message: "Access denied: tasks.update permission is required." };

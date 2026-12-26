@@ -122,17 +122,19 @@ SELECT r.id, p.id
  WHERE r.key = 'anggota'
 ON CONFLICT DO NOTHING;
 
--- 3c. ketua & wakil_ketua (confirmed letter approval workflow only; other leadership
---     permissions remain PENDING organizational confirmation)
+-- 3c. ketua & wakil_ketua (Phase 4H confirmed: letters, restricted documents, finance approve, recruitment decide)
 INSERT INTO public.role_permissions (role_id, permission_id)
 SELECT r.id, p.id
   FROM public.roles r
   JOIN public.permissions p
-    ON p.key IN ('letters.read', 'letters.create', 'letters.update', 'letters.approve')
+    ON p.key IN (
+      'letters.read', 'letters.create', 'letters.update', 'letters.approve',
+      'documents.read_restricted', 'finance.approve', 'recruitment.decide'
+    )
  WHERE r.key IN ('ketua', 'wakil_ketua')
 ON CONFLICT DO NOTHING;
 
--- 3d. sekretaris (confirmed letter management & issuance; NO letters.approve)
+-- 3d. sekretaris (confirmed letter management & issuance; NO letters.approve, NO documents.read_restricted)
 INSERT INTO public.role_permissions (role_id, permission_id)
 SELECT r.id, p.id
   FROM public.roles r
@@ -141,23 +143,32 @@ SELECT r.id, p.id
  WHERE r.key = 'sekretaris'
 ON CONFLICT DO NOTHING;
 
--- 3e. bendahara (confirmed finance create/update; NO finance.approve)
+-- 3e. bendahara (Phase 4H confirmed: finance read/create/update/approve; NO documents.read_restricted)
 INSERT INTO public.role_permissions (role_id, permission_id)
 SELECT r.id, p.id
   FROM public.roles r
   JOIN public.permissions p
-    ON p.key IN ('finance.read', 'finance.create', 'finance.update')
+    ON p.key IN ('finance.read', 'finance.create', 'finance.update', 'finance.approve')
  WHERE r.key = 'bendahara'
 ON CONFLICT DO NOTHING;
 
--- 4. Confirmed Organization Letter Categories (6 categories)
+-- 4. Confirmed Organization Letter Categories (15 official Phase 4H categories)
 INSERT INTO public.letter_categories (code, numeric_code, name) VALUES
-  ('SK',  '01', 'Surat Keputusan'),
-  ('SU',  '02', 'Surat Undangan'),
-  ('SPm', '03', 'Surat Permohonan'),
-  ('SPb', '04', 'Surat Pemberitahuan'),
-  ('SPp', '05', 'Surat Peminjaman'),
-  ('SPn', '06', 'Surat Pengantar')
+  ('SK',    '01', 'Surat Keputusan'),
+  ('SU',    '02', 'Surat Undangan'),
+  ('SPm',   '03', 'Surat Permohonan'),
+  ('SPb',   '04', 'Surat Pemberitahuan'),
+  ('SPp',   '05', 'Surat Peminjaman'),
+  ('SPn',   '06', 'Surat Pernyataan'),
+  ('SM',    '07', 'Surat Mandat'),
+  ('ST',    '08', 'Surat Tugas'),
+  ('SKet',  '09', 'Surat Keterangan'),
+  ('SR',    '10', 'Surat Rekomendasi'),
+  ('SB',    '11', 'Surat Balasan'),
+  ('SPPD',  '12', 'Surat Perintah Perjalanan Dinas'),
+  ('SRT',   '13', 'Sertifikat'),
+  ('PK',    '14', 'Perjanjian Kerja'),
+  ('SPeng', '15', 'Surat Pengantar')
 ON CONFLICT (code) DO NOTHING;
 
 -- 5. Strict Post-Seed Drift & Conflict Validation (Fails Fast on Mismatch)
@@ -186,15 +197,24 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- 5b. Verify exact letter_categories (code, numeric_code, name)
+  -- 5b. Verify exact letter_categories (15 official Phase 4H categories)
   SELECT count(*) INTO v_mismatch
     FROM (VALUES
-      ('SK',  '01', 'Surat Keputusan'),
-      ('SU',  '02', 'Surat Undangan'),
-      ('SPm', '03', 'Surat Permohonan'),
-      ('SPb', '04', 'Surat Pemberitahuan'),
-      ('SPp', '05', 'Surat Peminjaman'),
-      ('SPn', '06', 'Surat Pengantar')
+      ('SK',    '01', 'Surat Keputusan'),
+      ('SU',    '02', 'Surat Undangan'),
+      ('SPm',   '03', 'Surat Permohonan'),
+      ('SPb',   '04', 'Surat Pemberitahuan'),
+      ('SPp',   '05', 'Surat Peminjaman'),
+      ('SPn',   '06', 'Surat Pernyataan'),
+      ('SM',    '07', 'Surat Mandat'),
+      ('ST',    '08', 'Surat Tugas'),
+      ('SKet',  '09', 'Surat Keterangan'),
+      ('SR',    '10', 'Surat Rekomendasi'),
+      ('SB',    '11', 'Surat Balasan'),
+      ('SPPD',  '12', 'Surat Perintah Perjalanan Dinas'),
+      ('SRT',   '13', 'Sertifikat'),
+      ('PK',    '14', 'Perjanjian Kerja'),
+      ('SPeng', '15', 'Surat Pengantar')
     ) AS expected(c, num, nm)
     LEFT JOIN public.letter_categories lc ON lc.code = expected.c
    WHERE lc.code IS NULL
@@ -219,14 +239,14 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- 5d. Verify separation of duties: sekretaris != letters.approve, bendahara != finance.approve
+  -- 5d. Verify separation of duties: sekretaris != letters.approve, sekretaris/bendahara != documents.read_restricted
   IF EXISTS (
     SELECT 1
       FROM public.role_permissions rp
       JOIN public.roles r       ON r.id = rp.role_id
       JOIN public.permissions p ON p.id = rp.permission_id
-     WHERE (r.key = 'sekretaris' AND p.key = 'letters.approve')
-        OR (r.key = 'bendahara'  AND p.key = 'finance.approve')
+     WHERE (r.key = 'sekretaris' AND p.key IN ('letters.approve', 'documents.read_restricted'))
+        OR (r.key = 'bendahara'  AND p.key = 'documents.read_restricted')
   ) THEN
     RAISE EXCEPTION 'Seed conflict: separation-of-duties violation detected in role_permissions.'
       USING ERRCODE = '22023';

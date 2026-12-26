@@ -20,8 +20,9 @@ DECLARE
   v_l1        uuid := '66666666-6666-6666-6666-666666666661';
   v_l2        uuid := '66666666-6666-6666-6666-666666666662';
 BEGIN
-  INSERT INTO public.organization_settings (key, value)
-  VALUES ('letter_number_format', '"{seq}/{code}/{num}/ROBOTIKA-TUS/{year}"'::jsonb)
+  INSERT INTO public.organization_settings (key, value) VALUES
+    ('organization_code', '"RBK-TUS"'::jsonb),
+    ('letter_number_format', '"{code}.{seq}/{org}/{month}/{year}"'::jsonb)
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
   INSERT INTO public.letter_categories (code, numeric_code, name)

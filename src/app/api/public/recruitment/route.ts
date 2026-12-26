@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAllowedOrigin } from "@/lib/security/origin";
-import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import {
+  isPreviewReadOnlyEnvironment,
+  PREVIEW_READ_ONLY_ERROR_MESSAGE,
+} from "@/lib/security/preview-guard";
+import { checkDistributedRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Client never supplies or controls batchId; active open batch is resolved server-side.
@@ -18,12 +22,21 @@ const recruitmentSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (isPreviewReadOnlyEnvironment()) {
+    return NextResponse.json({ error: PREVIEW_READ_ONLY_ERROR_MESSAGE }, { status: 403 });
+  }
   if (!isAllowedOrigin(request)) {
     return NextResponse.json({ error: "Forbidden origin." }, { status: 403 });
   }
   const ip = getClientIp(request);
-  const limit = checkRateLimit(`public-recruitment:${ip}`, 5, 60_000);
+  const limit = await checkDistributedRateLimit(`public-recruitment:${ip}`, 5, 60_000);
   if (!limit.allowed) {
+    if (limit.backend === "redis_unavailable") {
+      return NextResponse.json(
+        { error: "Service temporarily unavailable. Please try again shortly." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: "Too many registration attempts. Please try again shortly." },
       { status: 429 }
