@@ -38,6 +38,11 @@ import { createKnowledgeArticleAction } from "@/app/portal/knowledge/actions";
 import { updateOrganizationSettingAction } from "@/app/portal/settings/actions";
 import { POST as postContact } from "@/app/api/public/contact/route";
 import { POST as postRecruitment } from "@/app/api/public/recruitment/route";
+import {
+  issueLetterViaRpc,
+  submitLetterApproval,
+  transferApplicantViaRpc,
+} from "@/lib/supabase/repositories/administration-rms";
 
 describe("Phase 5B.3 — Preview Read-Only Protection", () => {
   const origVercelEnv = process.env.VERCEL_ENV;
@@ -150,5 +155,70 @@ describe("Phase 5B.3 — Preview Read-Only Protection", () => {
     expect(res.status).toBe("ok");
     expect(mockCreateSupabaseServerClient).toHaveBeenCalledTimes(1);
     expect(mockInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks unused administration-rms mutation repositories in Preview without touching DB/RPC, and allows them in Production/Development", async () => {
+    process.env.VERCEL_ENV = "preview";
+    const [rIssue, rApprove, rTransfer] = await Promise.all([
+      issueLetterViaRpc(sampleUuid),
+      submitLetterApproval({ letterId: sampleUuid, decision: "approved" }),
+      transferApplicantViaRpc({ applicantId: sampleUuid, memberNo: "M-001" }),
+    ]);
+
+    for (const r of [rIssue, rApprove, rTransfer]) {
+      expect(r).toEqual({ status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE });
+    }
+    expect(mockCheckServerPermission).not.toHaveBeenCalled();
+    expect(mockGetVerifiedServerSession).not.toHaveBeenCalled();
+    expect(mockCreateSupabaseServerClient).not.toHaveBeenCalled();
+
+    // Production: proceeds past guard to permission + RPC
+    process.env.VERCEL_ENV = "production";
+    mockCheckServerPermission.mockResolvedValueOnce(true);
+    const mockRpc = vi.fn().mockResolvedValueOnce({
+      data: [{ id: sampleUuid, issued_number: "01.001/RBK-TUS/XII/2026", status: "issued" }],
+      error: null,
+    });
+    mockCreateSupabaseServerClient.mockResolvedValueOnce({ rpc: mockRpc });
+
+    const prodIssue = await issueLetterViaRpc(sampleUuid);
+    expect(prodIssue.status).toBe("ok");
+    expect(mockRpc).toHaveBeenCalledWith("rpc_issue_letter", { p_letter_id: sampleUuid });
+
+    // Development: proceeds past guard to permission + insert
+    delete process.env.VERCEL_ENV;
+    mockCheckServerPermission.mockResolvedValueOnce(true);
+    mockGetVerifiedServerSession.mockResolvedValueOnce({ userId: sampleUuid });
+    const mockInsert = vi.fn().mockResolvedValueOnce({ error: null });
+    mockCreateSupabaseServerClient.mockResolvedValueOnce({
+      from: vi.fn().mockReturnValueOnce({ insert: mockInsert }),
+    });
+
+    const devApprove = await submitLetterApproval({ letterId: sampleUuid, decision: "approved" });
+    expect(devApprove.status).toBe("ok");
+    expect(mockInsert).toHaveBeenCalledTimes(1);
+
+    // Production: transferApplicantViaRpc proceeds past guard to permission + RPC
+    process.env.VERCEL_ENV = "production";
+    mockCheckServerPermission.mockResolvedValueOnce(true);
+    const mockTransferRpc = vi.fn().mockResolvedValueOnce({
+      data: [{ id: sampleUuid, member_no: "M-001" }],
+      error: null,
+    });
+    mockCreateSupabaseServerClient.mockResolvedValueOnce({ rpc: mockTransferRpc });
+
+    const prodTransfer = await transferApplicantViaRpc({
+      applicantId: sampleUuid,
+      memberNo: "M-001",
+    });
+    expect(prodTransfer).toEqual({
+      status: "ok",
+      data: { memberId: sampleUuid, memberNo: "M-001" },
+    });
+    expect(mockTransferRpc).toHaveBeenCalledWith("rpc_transfer_applicant", {
+      p_applicant_id: sampleUuid,
+      p_member_no: "M-001",
+      p_division_id: null,
+    });
   });
 });

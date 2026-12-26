@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  isPreviewReadOnlyEnvironment,
+  PREVIEW_READ_ONLY_ERROR_MESSAGE,
+} from "@/lib/security/preview-guard";
 import { checkServerPermission, getVerifiedServerSession } from "@/lib/supabase/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { RepoResult } from "./core-rms";
@@ -286,6 +290,10 @@ export async function fetchLettersDirectory(params: {
 export async function issueLetterViaRpc(
   letterId: string
 ): Promise<RepoResult<{ id: string; issued_number: string | null; status: string }>> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
   const allowed = await checkServerPermission("letters.issue");
   if (!allowed) return { status: "forbidden" };
 
@@ -324,6 +332,10 @@ export async function submitLetterApproval(params: {
   decision: "approved" | "rejected";
   note?: string;
 }): Promise<RepoResult<{ letterId: string; decision: "approved" | "rejected" }>> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
   const allowed = await checkServerPermission("letters.approve");
   if (!allowed) return { status: "forbidden" };
 
@@ -891,6 +903,10 @@ export async function transferApplicantViaRpc(params: {
   memberNo: string;
   divisionId?: string | null;
 }): Promise<RepoResult<{ memberId: string; memberNo: string }>> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
   const allowed = await checkServerPermission("recruitment.decide");
   if (!allowed) return { status: "forbidden" };
 
