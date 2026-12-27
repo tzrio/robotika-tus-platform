@@ -222,3 +222,51 @@ export async function activateOrganizationPeriodAction(
     return { status: "error", message: "Unable to activate organization period." };
   }
 }
+
+export async function updateOrganizationPeriodAction(
+  _prev: ActionFeedback,
+  formData: FormData
+): Promise<ActionFeedback> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
+  const session = await getVerifiedServerSession();
+  if (!session || !(await checkServerPermission("settings.update"))) {
+    return { status: "error", message: "Access denied: settings.update permission is required." };
+  }
+
+  const periodId = String(formData.get("periodId") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const startsOn = String(formData.get("startsOn") ?? "").trim();
+  const endsOn = String(formData.get("endsOn") ?? "").trim();
+
+  if (
+    !UUID_REGEX.test(periodId) ||
+    !name ||
+    name.length > 80 ||
+    !DATE_REGEX.test(startsOn) ||
+    !DATE_REGEX.test(endsOn) ||
+    startsOn >= endsOn
+  ) {
+    return { status: "error", message: "Provide a valid period ID, name, and start/end dates (startsOn < endsOn)." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("organization_periods")
+      .update({ name, starts_on: startsOn, ends_on: endsOn })
+      .eq("id", periodId);
+
+    if (error) {
+      return { status: "error", message: "Unable to update organization period." };
+    }
+
+    revalidatePath("/portal/settings");
+    revalidatePath("/portal");
+    return { status: "ok", message: `Period "${name}" updated.` };
+  } catch {
+    return { status: "error", message: "Unable to update organization period." };
+  }
+}

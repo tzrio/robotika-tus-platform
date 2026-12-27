@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { checkServerPermission } from "@/lib/supabase/auth";
 import { fetchOrgStructure } from "@/lib/supabase/repositories/core-rms";
 import { PositionSetupControls } from "./position-setup-controls";
+import { PositionCardActions } from "./position-card-actions";
 
 export const metadata: Metadata = { title: "Organizational Structure" };
 
@@ -14,9 +15,11 @@ export default async function PortalStructurePage({
   searchParams: Promise<{ period?: string }>;
 }) {
   const sp = await searchParams;
-  const [res, canManageStructure] = await Promise.all([
+  const [res, canCreateStructure, canUpdateStructure, canDeleteStructure] = await Promise.all([
     fetchOrgStructure(sp.period),
-    checkServerPermission("settings.update"),
+    checkServerPermission("structure.create"),
+    checkServerPermission("structure.update"),
+    checkServerPermission("structure.delete"),
   ]);
 
   if (res.status === "forbidden") {
@@ -66,7 +69,7 @@ export default async function PortalStructurePage({
         )}
       </div>
 
-      {canManageStructure && selectedPeriod && (
+      {canCreateStructure && selectedPeriod && (
         <PositionSetupControls
           periodId={selectedPeriod.id}
           periodName={selectedPeriod.name}
@@ -92,6 +95,16 @@ export default async function PortalStructurePage({
                 {parent && (
                   <p className="mt-1 text-xs text-muted">Reports to: {parent.title}</p>
                 )}
+                <PositionCardActions
+                  position={{
+                    id: pos.id,
+                    title: pos.title,
+                    parent_position_id: pos.parent_position_id,
+                  }}
+                  allPositions={positions.map((p) => ({ id: p.id, title: p.title, code: p.code }))}
+                  canUpdate={canUpdateStructure}
+                  canDelete={canDeleteStructure}
+                />
                 <div className="mt-3 border-t border-line pt-3 text-xs">
                   {pos.holders.length === 0 ? (
                     <span className="text-muted">Vacant (no assigned member)</span>

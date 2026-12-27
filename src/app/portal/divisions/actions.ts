@@ -121,3 +121,88 @@ export async function initializeOfficialDivisionsAction(): Promise<ActionFeedbac
     return { status: "error", message: "Unable to initialize official divisions." };
   }
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function updateDivisionAction(
+  _prev: ActionFeedback,
+  formData: FormData
+): Promise<ActionFeedback> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
+  const session = await getVerifiedServerSession();
+  if (!session || !(await checkServerPermission("divisions.update"))) {
+    return { status: "error", message: "Access denied: divisions.update permission is required." };
+  }
+
+  const divisionId = String(formData.get("divisionId") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const tagline = String(formData.get("tagline") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const isActiveRaw = String(formData.get("isActive") ?? "true").trim();
+  const isActive = isActiveRaw === "true";
+
+  if (!UUID_REGEX.test(divisionId) || !name || name.length > 80) {
+    return { status: "error", message: "Provide a valid division ID and name." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("divisions")
+      .update({ name, tagline, description, is_active: isActive })
+      .eq("id", divisionId);
+
+    if (error) {
+      return { status: "error", message: "Unable to update division. Check your division scope and permissions." };
+    }
+
+    revalidatePath("/portal/divisions");
+    revalidatePath("/divisions");
+    return { status: "ok", message: `Division "${name}" updated.` };
+  } catch {
+    return { status: "error", message: "Unable to update division." };
+  }
+}
+
+export async function deleteDivisionAction(
+  _prev: ActionFeedback,
+  formData: FormData
+): Promise<ActionFeedback> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
+  const session = await getVerifiedServerSession();
+  if (!session || !(await checkServerPermission("settings.update"))) {
+    return { status: "error", message: "Access denied: settings.update permission is required to delete a division." };
+  }
+
+  const divisionId = String(formData.get("divisionId") ?? "").trim();
+  if (!UUID_REGEX.test(divisionId)) {
+    return { status: "error", message: "Invalid division identifier." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.from("divisions").delete().eq("id", divisionId);
+
+    if (error) {
+      return {
+        status: "error",
+        message:
+          error.code === "23503"
+            ? "Cannot delete division because it is still referenced by members, positions, or records. Deactivate it instead."
+            : "Unable to delete division.",
+      };
+    }
+
+    revalidatePath("/portal/divisions");
+    revalidatePath("/divisions");
+    return { status: "ok", message: "Division deleted." };
+  } catch {
+    return { status: "error", message: "Unable to delete division." };
+  }
+}

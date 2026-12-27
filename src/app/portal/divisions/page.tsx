@@ -4,13 +4,16 @@ import { Badge } from "@/components/ui/badge";
 import { checkServerPermission } from "@/lib/supabase/auth";
 import { fetchDivisionsWithCounts } from "@/lib/supabase/repositories/core-rms";
 import { DivisionSetupControls } from "./division-setup-controls";
+import { DivisionCardActions } from "./division-card-actions";
 
 export const metadata: Metadata = { title: "Divisions" };
 
 export default async function PortalDivisionsPage() {
-  const [res, canCreate] = await Promise.all([
+  const [res, canCreate, canUpdate, canDelete] = await Promise.all([
     fetchDivisionsWithCounts(),
     checkServerPermission("divisions.create"),
+    checkServerPermission("divisions.update"),
+    checkServerPermission("settings.update"),
   ]);
 
   if (res.status === "forbidden") {
@@ -61,6 +64,17 @@ export default async function PortalDivisionsPage() {
               <p className="mt-4 border-t border-line pt-3 font-mono text-xs text-muted">
                 Active members: <strong className="text-ink">{d.activeMemberCount}</strong>
               </p>
+              <DivisionCardActions
+                division={{
+                  id: d.id,
+                  name: d.name,
+                  tagline: d.tagline ?? "",
+                  description: d.description ?? "",
+                  is_active: d.is_active,
+                }}
+                canUpdate={canUpdate}
+                canDelete={canDelete}
+              />
             </div>
           ))}
         </div>

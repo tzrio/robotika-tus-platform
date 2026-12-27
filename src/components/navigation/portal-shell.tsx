@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { GlobalSearch } from "@/components/navigation/global-search";
 import { NotificationsMenu } from "@/components/navigation/notifications-menu";
 import { PeriodSelector } from "@/components/navigation/period-selector";
+import { RouteProgressBar } from "@/components/navigation/route-progress";
 import { SidebarContent } from "@/components/navigation/sidebar";
 import { UserMenu } from "@/components/navigation/user-menu";
 import { Alert } from "@/components/ui/feedback";
@@ -70,6 +71,9 @@ function ShellInner({
 }) {
   return (
     <div className="min-h-dvh bg-canvas">
+      <React.Suspense fallback={null}>
+        <RouteProgressBar />
+      </React.Suspense>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
         <SidebarContent sessionUser={sessionUser} />
       </aside>
