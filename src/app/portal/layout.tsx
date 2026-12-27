@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { PortalShell } from "@/components/navigation/portal-shell";
 import { checkServerPermission, getVerifiedServerSession } from "@/lib/supabase/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { roleOrder } from "@/lib/rbac/permissions";
+import type { RoleKey } from "@/types";
 
 export const metadata: Metadata = {
   title: { default: "Portal", template: "%s · RMS · Robotika TUS" },
@@ -42,13 +44,14 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
   ]);
 
   let roleLabel = "Authenticated User";
+  let primaryRoleKey: RoleKey = "anggota";
   let currentPeriodName: string | null = null;
 
   try {
     const [rolesRes, periodRes] = await Promise.all([
       supabase
         .from("user_roles")
-        .select("roles(name)")
+        .select("roles(key, name)")
         .eq("user_id", session.userId)
         .is("revoked_at", null),
       supabase
@@ -58,13 +61,23 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
         .maybeSingle(),
     ]);
 
-    const roleNames = ((rolesRes.data ?? []) as Array<{ roles: { name: string } | { name: string }[] | null }>)
-      .map((row) => (Array.isArray(row.roles) ? row.roles[0]?.name : row.roles?.name))
-      .filter((n): n is string => Boolean(n));
+    const roleRows = ((rolesRes.data ?? []) as Array<{
+      roles: { key: string; name: string } | { key: string; name: string }[] | null;
+    }>)
+      .map((row) => (Array.isArray(row.roles) ? row.roles[0] : row.roles))
+      .filter((r): r is { key: string; name: string } => Boolean(r));
 
+    const roleNames = roleRows.map((r) => r.name).filter(Boolean);
     if (roleNames.length > 0) {
       roleLabel = Array.from(new Set(roleNames)).join(" · ");
     }
+
+    const roleKeys = new Set(roleRows.map((r) => r.key));
+    const highestRole = roleOrder.find((rk) => roleKeys.has(rk));
+    if (highestRole) {
+      primaryRoleKey = highestRole;
+    }
+
     currentPeriodName = periodRes.data?.name ?? null;
   } catch {
     // Keep safe defaults if metadata lookup fails
@@ -76,6 +89,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
         fullName: session.fullName ?? session.email ?? "RMS User",
         email: session.email ?? "",
         roleLabel,
+        primaryRoleKey,
         canReadSettings,
       }}
       currentPeriodName={currentPeriodName}

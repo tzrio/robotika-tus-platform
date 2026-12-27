@@ -6,14 +6,14 @@ import { CornerDownLeft, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { allPortalItems } from "@/components/navigation/portal-nav";
-import { useMockSession } from "@/lib/auth/mock-session";
+import type { PortalSessionUser } from "@/components/navigation/portal-shell";
 import { can } from "@/lib/rbac/permissions";
 import { cn } from "@/lib/utils";
 
-/** "Go to…" palette: filters portal pages the current (mock) role may see. Opens with the button or Ctrl/⌘+K. */
-export function GlobalSearch() {
+/** "Go to…" palette: filters portal pages the current role may see. Opens with the button or Ctrl/⌘+K. */
+export function GlobalSearch({ sessionUser }: { sessionUser?: PortalSessionUser }) {
   const router = useRouter();
-  const { role } = useMockSession();
+  const role = sessionUser?.primaryRoleKey ?? "anggota";
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [index, setIndex] = React.useState(0);

@@ -15,15 +15,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MockSessionProvider, mockRoleSwitcherEnabled } from "@/lib/auth/mock-session";
+import type { RoleKey } from "@/types";
 
 export interface PortalSessionUser {
   fullName: string;
   email: string;
   roleLabel: string;
+  primaryRoleKey: RoleKey;
   canReadSettings: boolean;
 }
 
-function MobileNav() {
+function MobileNav({ sessionUser }: { sessionUser?: PortalSessionUser }) {
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
 
@@ -44,7 +46,7 @@ function MobileNav() {
         <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-pop lg:hidden">
           <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">Portal navigation menu</DialogPrimitive.Description>
-          <SidebarContent onNavigate={() => setOpen(false)} />
+          <SidebarContent sessionUser={sessionUser} onNavigate={() => setOpen(false)} />
           <DialogPrimitive.Close
             aria-label="Close navigation"
             className="absolute right-2 top-3 rounded-md p-1.5 text-neutral-300 hover:bg-white/10"
@@ -69,12 +71,12 @@ function ShellInner({
   return (
     <div className="min-h-dvh bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <SidebarContent />
+        <SidebarContent sessionUser={sessionUser} />
       </aside>
 
       <div className="min-w-0 overflow-x-clip lg:pl-64">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur sm:px-5">
-          <MobileNav />
+          <MobileNav sessionUser={sessionUser} />
           <div className="min-w-0 flex-1">
             <Breadcrumbs />
           </div>
@@ -87,7 +89,7 @@ function ShellInner({
               Dev mock switcher
             </Badge>
           )}
-          <GlobalSearch />
+          <GlobalSearch sessionUser={sessionUser} />
           <PeriodSelector currentPeriodName={currentPeriodName} />
           <NotificationsMenu />
           <UserMenu sessionUser={sessionUser} />

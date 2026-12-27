@@ -4,17 +4,23 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/shared/logo";
-import { Badge } from "@/components/ui/badge";
 import { portalNav } from "@/components/navigation/portal-nav";
-import { useMockSession } from "@/lib/auth/mock-session";
+import type { PortalSessionUser } from "@/components/navigation/portal-shell";
 import { can } from "@/lib/rbac/permissions";
-import { roleLabels } from "@/lib/rbac/permissions";
 import { cn, initials } from "@/lib/utils";
 
 /** Sidebar body, shared by the desktop rail and the mobile drawer. */
-export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarContent({
+  sessionUser,
+  onNavigate,
+}: {
+  sessionUser?: PortalSessionUser;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const { role, persona } = useMockSession();
+  const role = sessionUser?.primaryRoleKey ?? "anggota";
+  const displayName = sessionUser?.fullName || "Session unavailable";
+  const displayRole = sessionUser?.roleLabel || "Unverified";
 
   const groups = portalNav
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && can(role, i.permission)) }))
@@ -69,15 +75,12 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="shrink-0 border-t border-white/10 p-3">
         <div className="flex items-center gap-2.5 rounded-md bg-white/5 p-2.5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-graphite-700 text-xs font-bold text-white">
-            {initials(persona.name)}
+            {initials(displayName)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-bold text-white">{persona.name}</p>
-            <p className="truncate text-[11px] text-charcoal-400">{roleLabels[role]}</p>
+            <p className="truncate text-xs font-bold text-white">{displayName}</p>
+            <p className="truncate text-[11px] text-charcoal-400">{displayRole}</p>
           </div>
-          <Badge tone="warn" className="!text-[9px]" title="Simulated role — not real authentication">
-            MOCK
-          </Badge>
         </div>
       </div>
     </div>
