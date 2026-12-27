@@ -109,6 +109,6 @@ export function useMockSession() {
   return ctx;
 }
 
-/** Role switcher is a development aid; hide it in production builds unless explicitly enabled. */
+/** Role switcher is strictly a development-only opt-in aid; NEVER enabled in production builds. */
 export const mockRoleSwitcherEnabled =
-  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_ENABLE_MOCK_ROLE_SWITCHER === "true";
+  process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ENABLE_MOCK_ROLE_SWITCHER === "true";

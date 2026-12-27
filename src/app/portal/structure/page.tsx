@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
+import { checkServerPermission } from "@/lib/supabase/auth";
 import { fetchOrgStructure } from "@/lib/supabase/repositories/core-rms";
+import { PositionSetupControls } from "./position-setup-controls";
 
 export const metadata: Metadata = { title: "Organizational Structure" };
 
@@ -12,7 +14,10 @@ export default async function PortalStructurePage({
   searchParams: Promise<{ period?: string }>;
 }) {
   const sp = await searchParams;
-  const res = await fetchOrgStructure(sp.period);
+  const [res, canManageStructure] = await Promise.all([
+    fetchOrgStructure(sp.period),
+    checkServerPermission("settings.update"),
+  ]);
 
   if (res.status === "forbidden") {
     return (
@@ -60,6 +65,14 @@ export default async function PortalStructurePage({
           </div>
         )}
       </div>
+
+      {canManageStructure && selectedPeriod && (
+        <PositionSetupControls
+          periodId={selectedPeriod.id}
+          periodName={selectedPeriod.name}
+          hasPositions={positions.length > 0}
+        />
+      )}
 
       {positions.length === 0 ? (
         <Alert tone="info" title="No positions recorded">
