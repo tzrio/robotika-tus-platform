@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
 import { fetchLettersDirectory } from "@/lib/supabase/repositories/administration-rms";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Letters" };
 
@@ -40,6 +41,34 @@ export default async function PortalLettersPage({
   const { items, total, pageSize, permissions } = res.data;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const supabase = await createSupabaseServerClient();
+  const [settingsRes, categoriesRes] = await Promise.all([
+    supabase
+      .from("organization_settings")
+      .select("key, value")
+      .in("key", ["letter_number_format", "letter_approver_position_codes"]),
+    supabase
+      .from("letter_categories")
+      .select("code, numeric_code, name")
+      .order("numeric_code", { ascending: true }),
+  ]);
+
+  const settingsMap = new Map<string, unknown>(
+    (settingsRes.data ?? []).map((row) => [row.key as string, row.value])
+  );
+  const letterFormat = typeof settingsMap.get("letter_number_format") === "string"
+    ? String(settingsMap.get("letter_number_format"))
+    : null;
+  const approverCodes = Array.isArray(settingsMap.get("letter_approver_position_codes"))
+    ? (settingsMap.get("letter_approver_position_codes") as string[])
+    : [];
+  const workflowConfigured = Boolean(letterFormat && approverCodes.length > 0);
+  const categories = (categoriesRes.data ?? []) as Array<{
+    code: string;
+    numeric_code: string;
+    name: string;
+  }>;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -57,11 +86,18 @@ export default async function PortalLettersPage({
         </div>
       </div>
 
-      <Alert tone="warn" title="Approval &amp; Issuance Workflow Pending Organizational Configuration">
-        Official letter approval and numbering actions remain disabled until{" "}
-        <code>organization_settings[&apos;letter_number_format&apos;]</code> and{" "}
-        <code>organization_settings[&apos;letter_approver_position_codes&apos;]</code> are confirmed and configured.
-      </Alert>
+      {!workflowConfigured ? (
+        <Alert tone="warn" title="Approval &amp; Issuance Workflow Pending Organizational Configuration">
+          Official letter approval and numbering actions remain disabled until{" "}
+          <code>organization_settings[&apos;letter_number_format&apos;]</code> and{" "}
+          <code>organization_settings[&apos;letter_approver_position_codes&apos;]</code> are confirmed and configured.
+        </Alert>
+      ) : (
+        <Alert tone="ok" title="Official Letter Numbering &amp; Approval Active">
+          Active format: <code>{letterFormat}</code> · Approved signers:{" "}
+          <code>{approverCodes.join(", ")}</code> ({categories.length} official categories loaded).
+        </Alert>
+      )}
 
       <form method="GET" className="grid gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-4">
         <input
@@ -81,13 +117,12 @@ export default async function PortalLettersPage({
           <option value="void">Void</option>
         </select>
         <select name="category" defaultValue={sp.category ?? ""} className="rounded-md border border-line bg-canvas px-3 py-2 text-sm">
-          <option value="">All categories</option>
-          <option value="SK">SK — Surat Keputusan</option>
-          <option value="SU">SU — Surat Undangan</option>
-          <option value="SPm">SPm — Surat Permohonan</option>
-          <option value="SPb">SPb — Surat Pemberitahuan</option>
-          <option value="SPp">SPp — Surat Peminjaman</option>
-          <option value="SPn">SPn — Surat Pengantar</option>
+          <option value="">All categories ({categories.length})</option>
+          {categories.map((cat) => (
+            <option key={cat.code} value={cat.code}>
+              {cat.numeric_code} · {cat.code} — {cat.name}
+            </option>
+          ))}
         </select>
         <button type="submit" className="rounded-md bg-graphite-900 px-4 py-2 text-xs font-bold text-white hover:bg-graphite-800">
           Filter

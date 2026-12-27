@@ -142,3 +142,83 @@ export async function updateOrganizationSettingAction(
     return { status: "error", message: "Unable to save organization setting." };
   }
 }
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function createOrganizationPeriodAction(
+  _prev: ActionFeedback,
+  formData: FormData
+): Promise<ActionFeedback> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
+  const session = await getVerifiedServerSession();
+  if (!session || !(await checkServerPermission("settings.update"))) {
+    return { status: "error", message: "Access denied: settings.update permission is required." };
+  }
+
+  const name = String(formData.get("name") ?? "").trim();
+  const startsOn = String(formData.get("startsOn") ?? "").trim();
+  const endsOn = String(formData.get("endsOn") ?? "").trim();
+
+  if (!name || name.length > 80 || !DATE_REGEX.test(startsOn) || !DATE_REGEX.test(endsOn) || startsOn >= endsOn) {
+    return { status: "error", message: "Provide a valid period name and start/end dates (startsOn < endsOn)." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.from("organization_periods").insert({
+      name,
+      starts_on: startsOn,
+      ends_on: endsOn,
+      status: "planned",
+      is_current: false,
+    });
+
+    if (error) {
+      return { status: "error", message: "Unable to create organization period. Name may already exist." };
+    }
+
+    revalidatePath("/portal/settings");
+    revalidatePath("/portal");
+    return { status: "ok", message: `Period "${name}" created (planned). Activate it when ready.` };
+  } catch {
+    return { status: "error", message: "Unable to create organization period." };
+  }
+}
+
+export async function activateOrganizationPeriodAction(
+  _prev: ActionFeedback,
+  formData: FormData
+): Promise<ActionFeedback> {
+  if (isPreviewReadOnlyEnvironment()) {
+    return { status: "error", message: PREVIEW_READ_ONLY_ERROR_MESSAGE };
+  }
+
+  const session = await getVerifiedServerSession();
+  if (!session || !(await checkServerPermission("settings.update"))) {
+    return { status: "error", message: "Access denied: settings.update permission is required." };
+  }
+
+  const periodId = String(formData.get("periodId") ?? "").trim();
+  if (!UUID_REGEX.test(periodId)) {
+    return { status: "error", message: "Invalid organization period identifier." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("rpc_activate_period", { p_period_id: periodId });
+
+    if (error) {
+      return { status: "error", message: "Unable to activate organization period." };
+    }
+
+    revalidatePath("/portal/settings");
+    revalidatePath("/portal");
+    return { status: "ok", message: "Active organization period updated atomically." };
+  } catch {
+    return { status: "error", message: "Unable to activate organization period." };
+  }
+}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PortalShell } from "@/components/navigation/portal-shell";
 import { checkServerPermission, getVerifiedServerSession } from "@/lib/supabase/auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: { default: "Portal", template: "%s · RMS · Robotika TUS" },
@@ -35,5 +36,51 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
     );
   }
 
-  return <PortalShell>{children}</PortalShell>;
+  const [canReadSettings, supabase] = await Promise.all([
+    checkServerPermission("settings.read"),
+    createSupabaseServerClient(),
+  ]);
+
+  let roleLabel = "Authenticated User";
+  let currentPeriodName: string | null = null;
+
+  try {
+    const [rolesRes, periodRes] = await Promise.all([
+      supabase
+        .from("user_roles")
+        .select("roles(name)")
+        .eq("user_id", session.userId)
+        .is("revoked_at", null),
+      supabase
+        .from("organization_periods")
+        .select("name")
+        .eq("is_current", true)
+        .maybeSingle(),
+    ]);
+
+    const roleNames = ((rolesRes.data ?? []) as Array<{ roles: { name: string } | { name: string }[] | null }>)
+      .map((row) => (Array.isArray(row.roles) ? row.roles[0]?.name : row.roles?.name))
+      .filter((n): n is string => Boolean(n));
+
+    if (roleNames.length > 0) {
+      roleLabel = Array.from(new Set(roleNames)).join(" · ");
+    }
+    currentPeriodName = periodRes.data?.name ?? null;
+  } catch {
+    // Keep safe defaults if metadata lookup fails
+  }
+
+  return (
+    <PortalShell
+      sessionUser={{
+        fullName: session.fullName ?? session.email ?? "RMS User",
+        email: session.email ?? "",
+        roleLabel,
+        canReadSettings,
+      }}
+      currentPeriodName={currentPeriodName}
+    >
+      {children}
+    </PortalShell>
+  );
 }

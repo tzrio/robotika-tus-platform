@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
+import { checkServerPermission } from "@/lib/supabase/auth";
 import { fetchDivisionsWithCounts } from "@/lib/supabase/repositories/core-rms";
+import { DivisionSetupControls } from "./division-setup-controls";
 
 export const metadata: Metadata = { title: "Divisions" };
 
 export default async function PortalDivisionsPage() {
-  const res = await fetchDivisionsWithCounts();
+  const [res, canCreate] = await Promise.all([
+    fetchDivisionsWithCounts(),
+    checkServerPermission("divisions.create"),
+  ]);
 
   if (res.status === "forbidden") {
     return (
@@ -35,6 +40,8 @@ export default async function PortalDivisionsPage() {
           Live organizational divisions and active-period member counts from Supabase.
         </p>
       </div>
+
+      {canCreate && <DivisionSetupControls hasDivisions={divisions.length > 0} />}
 
       {divisions.length === 0 ? (
         <Alert tone="info" title="No divisions configured">

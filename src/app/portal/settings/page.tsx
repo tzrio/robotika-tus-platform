@@ -5,6 +5,7 @@ import { checkServerPermission } from "@/lib/supabase/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchOrganizationPeriods } from "@/lib/supabase/repositories/core-rms";
 import { SettingEditorForm } from "./settings-cms-controls";
+import { PeriodSetupControls } from "./period-setup-controls";
 
 export const metadata: Metadata = { title: "Settings & Organization CMS" };
 
@@ -109,6 +110,7 @@ export default async function PortalSettingsPage() {
             </table>
           </div>
         )}
+        {canUpdateSettings && <PeriodSetupControls periods={periods} />}
       </section>
 
       {/* Section 2: Editable Organization CMS Settings (settings.update only) */}

@@ -14,7 +14,14 @@ import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { MockSessionProvider, useMockSession } from "@/lib/auth/mock-session";
+import { MockSessionProvider, mockRoleSwitcherEnabled } from "@/lib/auth/mock-session";
+
+export interface PortalSessionUser {
+  fullName: string;
+  email: string;
+  roleLabel: string;
+  canReadSettings: boolean;
+}
 
 function MobileNav() {
   const pathname = usePathname();
@@ -50,8 +57,15 @@ function MobileNav() {
   );
 }
 
-function ShellInner({ children }: { children: React.ReactNode }) {
-  const { period } = useMockSession();
+function ShellInner({
+  children,
+  sessionUser,
+  currentPeriodName,
+}: {
+  children: React.ReactNode;
+  sessionUser?: PortalSessionUser;
+  currentPeriodName?: string | null;
+}) {
   return (
     <div className="min-h-dvh bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
@@ -64,24 +78,25 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           <div className="min-w-0 flex-1">
             <Breadcrumbs />
           </div>
-          <Badge
-            tone="warn"
-            className="hidden xl:inline-flex"
-            title="Simulated session. No real authentication is active."
-          >
-            Mock data · simulated role
-          </Badge>
+          {mockRoleSwitcherEnabled && (
+            <Badge
+              tone="warn"
+              className="hidden xl:inline-flex"
+              title="Development mock role switcher is enabled."
+            >
+              Dev mock switcher
+            </Badge>
+          )}
           <GlobalSearch />
-          <PeriodSelector />
+          <PeriodSelector currentPeriodName={currentPeriodName} />
           <NotificationsMenu />
-          <UserMenu />
+          <UserMenu sessionUser={sessionUser} />
         </header>
 
         <div className="mx-auto max-w-360 space-y-5 p-3 sm:p-5">
-          {period.status !== "active" && (
-            <Alert tone="warn" title={`Viewing archived period ${period.name}`}>
-              Archived periods are read-only. In this mock build, figures below are still sample data for the current
-              period.
+          {!currentPeriodName && (
+            <Alert tone="info" title="No active management period configured">
+              Configure and activate an organization period in Settings to enable full period-scoped workflows.
             </Alert>
           )}
           {children}
@@ -91,11 +106,21 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PortalShell({ children }: { children: React.ReactNode }) {
+export function PortalShell({
+  children,
+  sessionUser,
+  currentPeriodName,
+}: {
+  children: React.ReactNode;
+  sessionUser?: PortalSessionUser;
+  currentPeriodName?: string | null;
+}) {
   return (
     <MockSessionProvider>
       <TooltipProvider>
-        <ShellInner>{children}</ShellInner>
+        <ShellInner sessionUser={sessionUser} currentPeriodName={currentPeriodName}>
+          {children}
+        </ShellInner>
       </TooltipProvider>
     </MockSessionProvider>
   );
