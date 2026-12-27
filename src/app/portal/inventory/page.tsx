@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
+import { checkServerPermission } from "@/lib/supabase/auth";
 import { fetchInventoryDirectory } from "@/lib/supabase/repositories/administration-rms";
-import { BorrowInventoryForm, ReturnInventoryButton } from "./inventory-mutation-controls";
+import { BorrowInventoryForm, CreateInventoryItemForm, ReturnInventoryButton } from "./inventory-mutation-controls";
 
 export const metadata: Metadata = { title: "Inventory" };
 
@@ -14,13 +15,16 @@ export default async function PortalInventoryPage({
 }) {
   const sp = await searchParams;
   const page = Number(sp.page ?? "1") || 1;
-  const res = await fetchInventoryDirectory({
-    q: sp.q,
-    category: sp.category,
-    condition: sp.condition,
-    page,
-    pageSize: 20,
-  });
+  const [res, canCreate] = await Promise.all([
+    fetchInventoryDirectory({
+      q: sp.q,
+      category: sp.category,
+      condition: sp.condition,
+      page,
+      pageSize: 20,
+    }),
+    checkServerPermission("inventory.create"),
+  ]);
 
   if (res.status === "forbidden") {
     return (
@@ -50,6 +54,8 @@ export default async function PortalInventoryPage({
           Live lab inventory ({total} items). Stock borrowing and returns are processed atomically via <code>rpc_borrow_item</code> and <code>rpc_return_item</code>.
         </p>
       </div>
+
+      {canCreate && <CreateInventoryItemForm />}
 
       {permissions.canUpdate && <BorrowInventoryForm items={items} />}
 
@@ -98,8 +104,10 @@ export default async function PortalInventoryPage({
               {items.map((item) => (
                 <tr key={item.id} className="hover:bg-canvas/60">
                   <td className="px-4 py-3">
-                    <p className="font-mono text-xs text-signal-600">{item.code}</p>
-                    <p className="font-semibold text-ink">{item.name}</p>
+                    <Link href={`/portal/inventory/${item.id}`} className="group block">
+                      <p className="font-mono text-xs text-signal-600">{item.code}</p>
+                      <p className="font-semibold text-ink group-hover:underline">{item.name}</p>
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-xs">{item.category}</td>
                   <td className="px-4 py-3 font-mono text-xs">
