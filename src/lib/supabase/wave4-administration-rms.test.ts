@@ -182,10 +182,9 @@ describe("Phase 4C Wave 4 — Administration & Talent RMS", () => {
       data: { items: [], total: 0, page: 1, pageSize: 20 },
     });
 
-    // 2. documents.read + documents.read_restricted MAY receive restricted documents
-    checkServerPermissionMock.mockImplementation(async (perm: string) =>
-      perm === "documents.read" || perm === "documents.read_restricted"
-    );
+    // 2. Scoped DB helper returning true grants restricted documents
+    checkServerPermissionMock.mockImplementation(async (perm: string) => perm === "documents.read");
+    rpcMock.mockResolvedValueOnce({ data: true, error: null });
     fromMock.mockReturnValue(makeChain({ data: sampleDocs, error: null }));
 
     const withRestrictedPerm = await fetchDocumentsDirectory({});
@@ -193,6 +192,23 @@ describe("Phase 4C Wave 4 — Administration & Talent RMS", () => {
     if (withRestrictedPerm.status === "ok") {
       expect(withRestrictedPerm.data.items).toHaveLength(2);
       expect(withRestrictedPerm.data.items.some((d) => d.visibility === "restricted")).toBe(true);
+    }
+
+    // 3. Fail-closed on RPC error, null, or undefined (never falls back to checkServerPermission)
+    checkServerPermissionMock.mockResolvedValue(true);
+    for (const badRpc of [
+      { data: true, error: { message: "rpc failed" } },
+      { data: null, error: null },
+      undefined,
+    ]) {
+      rpcMock.mockResolvedValueOnce(badRpc);
+      fromMock.mockReturnValue(makeChain({ data: sampleDocs, error: null }));
+      const failClosedRes = await fetchDocumentsDirectory({});
+      expect(failClosedRes.status).toBe("ok");
+      if (failClosedRes.status === "ok") {
+        expect(failClosedRes.data.items).toHaveLength(1);
+        expect(failClosedRes.data.items[0].visibility).toBe("members");
+      }
     }
   });
 

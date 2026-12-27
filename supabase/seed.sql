@@ -122,14 +122,14 @@ SELECT r.id, p.id
  WHERE r.key = 'anggota'
 ON CONFLICT DO NOTHING;
 
--- 3c. ketua & wakil_ketua (Phase 4H confirmed: letters, restricted documents, finance approve, recruitment decide)
+-- 3c. ketua & wakil_ketua (Phase 4H + GAP #1 confirmed: letters, restricted documents, finance read/approve, recruitment decide)
 INSERT INTO public.role_permissions (role_id, permission_id)
 SELECT r.id, p.id
   FROM public.roles r
   JOIN public.permissions p
     ON p.key IN (
       'letters.read', 'letters.create', 'letters.update', 'letters.approve',
-      'documents.read_restricted', 'finance.approve', 'recruitment.decide'
+      'documents.read_restricted', 'finance.read', 'finance.approve', 'recruitment.decide'
     )
  WHERE r.key IN ('ketua', 'wakil_ketua')
 ON CONFLICT DO NOTHING;

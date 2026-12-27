@@ -42,14 +42,19 @@ export async function fetchDocumentsDirectory(params: {
   const allowed = await checkServerPermission("documents.read");
   if (!allowed) return { status: "forbidden" };
 
-  const canReadRestricted = await checkServerPermission("documents.read_restricted");
-
   const page = Math.max(1, Math.floor(params.page ?? 1));
   const pageSize = Math.min(50, Math.max(1, Math.floor(params.pageSize ?? 20)));
   const q = params.q?.trim().toLowerCase() ?? "";
 
   try {
     const supabase = await createSupabaseServerClient();
+    // Strictly fail-closed via scoped DB helper auth_can_read_restricted_documents()
+    // (no global super_admin bypass, no fallback to checkServerPermission).
+    const restrictedRpc = await supabase.rpc("auth_can_read_restricted_documents");
+    const canReadRestricted =
+      !restrictedRpc?.error && typeof restrictedRpc?.data === "boolean"
+        ? restrictedRpc.data
+        : false;
     // Explicitly select only non-sensitive file metadata (no bucket or storage object path).
     let query = supabase
       .from("documents")

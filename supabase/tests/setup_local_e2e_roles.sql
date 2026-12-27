@@ -3,16 +3,26 @@
 --
 -- Usage (pass password via psql variable; zero passwords stored in repo):
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
---     -v ON_ERROR_STOP=1 -v test_password="'YourLocalTestPass123!'" \
+--     -v ON_ERROR_STOP=1 -v test_password=LocalTest1234 \
 --     -f supabase/tests/setup_local_e2e_roles.sql
 --
--- Provisions local Auth + profiles + user_roles for:
---   - applicant@local.test   (applicant — 4-key allowlist)
---   - anggota@local.test     (anggota — period/division scoped)
---   - sekretaris@local.test  (sekretaris + paired anggota)
---   - bendahara@local.test   (bendahara + paired anggota)
---   - inactive@local.test    (profiles.is_active = false)
---   - noperm@local.test      (active profile, zero roles)
+-- Provisions idempotent local Auth + profiles + org_positions + user_roles for
+-- all 15 Phase 2 RBAC Hierarchy categories (plus backward-compat aliases):
+--   1.  chair@local.test       (Chairperson — ketua + anggota, CHAIR)
+--   2.  vicechair@local.test   (Vice Chairperson — wakil_ketua + anggota, VICE_CHAIR)
+--   3.  secretary1@local.test  (Secretary I — sekretaris + anggota, SEC_1)
+--   4.  secretary2@local.test  (Secretary II — sekretaris + anggota, SEC_2)
+--   5.  treasurer1@local.test  (Treasurer I — bendahara + anggota, TREAS_1)
+--   6.  treasurer2@local.test  (Treasurer II — bendahara + anggota, TREAS_2)
+--   7.  cominfo@local.test     (Cominfo Manager — koordinator_divisi + anggota, MGR_COMINFO)
+--   8.  software@local.test    (Software Manager — koordinator_divisi + anggota, MGR_SW)
+--   9.  mechanical@local.test  (Mechanical Manager — koordinator_divisi + anggota, MGR_MECH)
+--   10. electrical@local.test  (Electrical Manager — koordinator_divisi + anggota, MGR_ELEC)
+--   11. anggota@local.test     (Division Member — anggota)
+--   12. applicant@local.test   (Applicant — applicant 4-key allowlist)
+--   13. noperm@local.test      (Active profile, zero roles)
+--   14. inactive@local.test    (profiles.is_active = false)
+--   15. admin@local.test       (Super Admin — super_admin, non-member, active)
 -- ============================================================================
 
 SELECT set_config('app.e2e_pw', :'test_password', false);
@@ -24,10 +34,12 @@ DECLARE
   v_div_id      uuid;
   v_uid         uuid;
   v_member_id   uuid;
+  v_pos_id      uuid;
+  v_file_id     uuid;
   v_rec         record;
 BEGIN
   IF v_pw IS NULL OR length(v_pw) < 8 THEN
-    RAISE EXCEPTION 'Provide -v test_password="''...''" with at least 8 characters.';
+    RAISE EXCEPTION 'Provide -v test_password=... with at least 8 characters.';
   END IF;
 
   -- Ensure an active current period & division exist for local E2E pairing
@@ -47,14 +59,25 @@ BEGIN
 
   FOR v_rec IN
     SELECT * FROM (VALUES
-      ('admin@local.test',      'Local Super Admin', true,  'super_admin', false),
-      ('applicant@local.test',  'Local Applicant',   true,  'applicant',   false),
-      ('anggota@local.test',    'Local Anggota',     true,  'anggota',     true),
-      ('sekretaris@local.test', 'Local Sekretaris',  true,  'sekretaris',  true),
-      ('bendahara@local.test',  'Local Bendahara',   true,  'bendahara',   true),
-      ('inactive@local.test',   'Local Inactive',    false, 'anggota',     false),
-      ('noperm@local.test',     'Local NoPerm',      true,  NULL,          false)
-    ) AS t(email, full_name, is_active, role_key, needs_member)
+      ('admin@local.test',      'Local Super Admin',            true,  'super_admin',        false, NULL,          NULL),
+      ('chair@local.test',      'Local Chairperson',            true,  'ketua',              true,  'CHAIR',       'Chairperson'),
+      ('vicechair@local.test',  'Local Vice Chairperson',       true,  'wakil_ketua',        true,  'VICE_CHAIR',  'Vice Chairperson'),
+      ('secretary1@local.test', 'Local Secretary I',            true,  'sekretaris',         true,  'SEC_1',       'Secretary I'),
+      ('secretary2@local.test', 'Local Secretary II',           true,  'sekretaris',         true,  'SEC_2',       'Secretary II'),
+      ('treasurer1@local.test', 'Local Treasurer I',            true,  'bendahara',          true,  'TREAS_1',     'Treasurer I'),
+      ('treasurer2@local.test', 'Local Treasurer II',           true,  'bendahara',          true,  'TREAS_2',     'Treasurer II'),
+      ('cominfo@local.test',    'Local Cominfo Manager',        true,  'koordinator_divisi', true,  'MGR_COMINFO', 'Communications & Information Manager'),
+      ('software@local.test',   'Local Software Manager',       true,  'koordinator_divisi', true,  'MGR_SW',      'Software Manager'),
+      ('mechanical@local.test', 'Local Mechanical Manager',     true,  'koordinator_divisi', true,  'MGR_MECH',    'Mechanical Manager'),
+      ('electrical@local.test', 'Local Electrical Manager',     true,  'koordinator_divisi', true,  'MGR_ELEC',    'Electrical Manager'),
+      ('anggota@local.test',    'Local Anggota',                true,  'anggota',            true,  NULL,          NULL),
+      ('applicant@local.test',  'Local Applicant',              true,  'applicant',          false, NULL,          NULL),
+      ('inactive@local.test',   'Local Inactive',               false, 'anggota',            false, NULL,          NULL),
+      ('noperm@local.test',     'Local NoPerm',                 true,  NULL,                 false, NULL,          NULL),
+      -- Backward-compat aliases for phase4d-rbac-acceptance.spec.ts
+      ('sekretaris@local.test', 'Local Sekretaris (Alias)',     true,  'sekretaris',         true,  NULL,          NULL),
+      ('bendahara@local.test',  'Local Bendahara (Alias)',      true,  'bendahara',          true,  NULL,          NULL)
+    ) AS t(email, full_name, is_active, role_key, needs_member, pos_code, pos_title)
   LOOP
     SELECT id INTO v_uid FROM auth.users WHERE email = v_rec.email;
     IF v_uid IS NULL THEN
@@ -101,8 +124,20 @@ BEGIN
       ON CONFLICT (profile_id) DO NOTHING;
 
       SELECT id INTO v_member_id FROM public.members WHERE profile_id = v_uid;
-      INSERT INTO public.member_periods (member_id, period_id, division_id, status, started_on)
-      VALUES (v_member_id, v_period_id, v_div_id, 'active', CURRENT_DATE)
+
+      IF v_rec.pos_code IS NOT NULL THEN
+        INSERT INTO public.org_positions (period_id, code, title)
+        VALUES (v_period_id, v_rec.pos_code, v_rec.pos_title)
+        ON CONFLICT (period_id, code) DO NOTHING;
+
+        SELECT id INTO v_pos_id FROM public.org_positions
+         WHERE period_id = v_period_id AND code = v_rec.pos_code;
+      ELSE
+        v_pos_id := NULL;
+      END IF;
+
+      INSERT INTO public.member_periods (member_id, period_id, division_id, position_id, status, started_on)
+      VALUES (v_member_id, v_period_id, v_div_id, v_pos_id, 'active', CURRENT_DATE)
       ON CONFLICT DO NOTHING;
 
       -- Pair with anggota role on same period (required by Migration 0015 Option B)
@@ -120,5 +155,23 @@ BEGIN
       ON CONFLICT DO NOTHING;
     END IF;
   END LOOP;
+
+  -- Seed 2 disposable local documents (owned by chair@local.test, not admin@local.test)
+  SELECT id INTO v_uid FROM auth.users WHERE email = 'chair@local.test';
+  INSERT INTO public.files (bucket, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+  VALUES ('rms-documents', 'local-e2e/sample.pdf', 'local-e2e-sample.pdf', 'application/pdf', 1024, v_uid)
+  ON CONFLICT (bucket, storage_path) DO NOTHING;
+  SELECT id INTO v_file_id FROM public.files WHERE bucket = 'rms-documents' AND storage_path = 'local-e2e/sample.pdf';
+
+  IF NOT EXISTS (SELECT 1 FROM public.documents WHERE title = 'LOCAL-E2E-MEMBERS-DOC') THEN
+    INSERT INTO public.documents (period_id, title, category, description, owner_id, visibility, status, file_id)
+    VALUES (v_period_id, 'LOCAL-E2E-MEMBERS-DOC', 'policy', 'Disposable local E2E members doc', v_uid, 'members', 'active', v_file_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.documents WHERE title = 'LOCAL-E2E-RESTRICTED-DOC') THEN
+    INSERT INTO public.documents (period_id, title, category, description, owner_id, visibility, status, file_id)
+    VALUES (v_period_id, 'LOCAL-E2E-RESTRICTED-DOC', 'policy', 'Disposable local E2E restricted doc', v_uid, 'restricted', 'active', v_file_id);
+  ELSE
+    UPDATE public.documents SET owner_id = v_uid WHERE title = 'LOCAL-E2E-RESTRICTED-DOC';
+  END IF;
 END;
 $$;

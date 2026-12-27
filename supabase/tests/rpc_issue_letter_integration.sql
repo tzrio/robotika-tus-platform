@@ -14,7 +14,7 @@ BEGIN;
 INSERT INTO public.organization_settings (key, value)
 VALUES
   ('letter_number_format', '"{seq}/{code}/{num}/ROBOTIKA-TUS/{year}"'::jsonb),
-  ('letter_approver_position_codes', '["CHAIRPERSON", "VICE_CHAIRPERSON"]'::jsonb)
+  ('letter_approver_position_codes', '["CHAIR", "VICE_CHAIR"]'::jsonb)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
 INSERT INTO public.letter_categories (code, numeric_code, name)
@@ -108,10 +108,10 @@ BEGIN
     (v_div, 'test-div-' || left(v_div::text, 6), 'TDV-' || left(v_div::text, 4), 'Test Division');
 
   INSERT INTO public.org_positions (id, period_id, code, title) VALUES
-    (v_pos_chair,  v_p_active, 'CHAIRPERSON',      'Chairperson'),
-    (v_pos_vchair, v_p_active, 'VICE_CHAIRPERSON', 'Vice Chairperson'),
-    (v_pos_sec,    v_p_active, 'SECRETARY',        'Secretary'),
-    (v_pos_old_ch, v_p_old,    'CHAIRPERSON',      'Chairperson');
+    (v_pos_chair,  v_p_active, 'CHAIR',      'Chairperson'),
+    (v_pos_vchair, v_p_active, 'VICE_CHAIR', 'Vice Chairperson'),
+    (v_pos_sec,    v_p_active, 'SECRETARY',  'Secretary'),
+    (v_pos_old_ch, v_p_old,    'CHAIR',      'Chairperson');
 
   INSERT INTO public.members (id, profile_id, member_no, joined_period_id, status) VALUES
     (v_m_chair, v_u_chair, 'TEST-CHAIR-' || left(v_m_chair::text, 8), v_p_active, 'active'),

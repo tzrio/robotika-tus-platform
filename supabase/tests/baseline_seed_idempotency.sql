@@ -31,7 +31,7 @@ BEGIN
 
   ASSERT v_roles_cnt = 9,  'Expected exactly 9 baseline roles';
   ASSERT v_perms_cnt = 63, 'Expected exactly 63 baseline permissions';
-  ASSERT v_cats_cnt  = 6,  'Expected exactly 6 letter categories';
+  ASSERT v_cats_cnt  = 15, 'Expected exactly 15 letter categories';
   ASSERT v_app_cnt   = 4,  'Applicant must have exactly 4 allowlist permissions';
   ASSERT v_ang_cnt   = 11, 'Anggota must have exactly 11 read-only permissions';
   ASSERT v_kord_cnt  = 0,  'koordinator_divisi & pengurus must have 0 unconfirmed permissions';
