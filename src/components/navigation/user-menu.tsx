@@ -17,18 +17,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { mockRoleSwitcherEnabled, useMockSession } from "@/lib/auth/mock-session";
 import type { PortalSessionUser } from "@/components/navigation/portal-shell";
-import { roleLabels, roleOrder, can } from "@/lib/rbac/permissions";
+import { roleLabels, roleOrder } from "@/lib/rbac/permissions";
 import type { RoleKey } from "@/types";
 import { initials } from "@/lib/utils";
 
-export function UserMenu({ sessionUser }: { sessionUser?: PortalSessionUser }) {
+function DevMockRoleSwitcher() {
   const router = useRouter();
-  const { role, persona, setRole } = useMockSession();
-
-  const displayName = sessionUser?.fullName ?? persona.name;
-  const displayEmail = sessionUser?.email ?? persona.email;
-  const displayRole = sessionUser?.roleLabel ?? persona.position;
-  const canViewSettings = sessionUser ? sessionUser.canReadSettings : can(role, "settings.read");
+  const { role, setRole } = useMockSession();
 
   function switchRole(next: string) {
     setRole(next as RoleKey);
@@ -37,6 +32,31 @@ export function UserMenu({ sessionUser }: { sessionUser?: PortalSessionUser }) {
     });
     router.push("/portal");
   }
+
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="flex items-center gap-1.5">
+        <VenetianMask className="size-3.5" /> Simulate role (mock)
+      </DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={role} onValueChange={switchRole}>
+        {roleOrder.map((r) => (
+          <DropdownMenuRadioItem key={r} value={r}>
+            {roleLabels[r]}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
+  );
+}
+
+export function UserMenu({ sessionUser }: { sessionUser?: PortalSessionUser }) {
+  const router = useRouter();
+
+  const displayName = sessionUser?.fullName || "Session unavailable";
+  const displayEmail = sessionUser?.email || "";
+  const displayRole = sessionUser?.roleLabel || "Unverified";
+  const canViewSettings = Boolean(sessionUser?.canReadSettings);
 
   async function handleSignOut() {
     try {
@@ -64,7 +84,7 @@ export function UserMenu({ sessionUser }: { sessionUser?: PortalSessionUser }) {
       <DropdownMenuContent className="w-64">
         <div className="px-2.5 py-2">
           <p className="text-[13px] font-bold">{displayName}</p>
-          <p className="text-xs text-muted">{displayEmail}</p>
+          {displayEmail && <p className="text-xs text-muted">{displayEmail}</p>}
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
@@ -80,21 +100,7 @@ export function UserMenu({ sessionUser }: { sessionUser?: PortalSessionUser }) {
           </DropdownMenuItem>
         )}
 
-        {mockRoleSwitcherEnabled && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="flex items-center gap-1.5">
-              <VenetianMask className="size-3.5" /> Simulate role (mock)
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={role} onValueChange={switchRole}>
-              {roleOrder.map((r) => (
-                <DropdownMenuRadioItem key={r} value={r}>
-                  {roleLabels[r]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </>
-        )}
+        {mockRoleSwitcherEnabled && <DevMockRoleSwitcher />}
 
         <DropdownMenuSeparator />
         <DropdownMenuItem destructive onSelect={() => void handleSignOut()}>

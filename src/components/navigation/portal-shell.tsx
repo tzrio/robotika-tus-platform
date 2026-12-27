@@ -115,13 +115,18 @@ export function PortalShell({
   sessionUser?: PortalSessionUser;
   currentPeriodName?: string | null;
 }) {
-  return (
-    <MockSessionProvider>
-      <TooltipProvider>
-        <ShellInner sessionUser={sessionUser} currentPeriodName={currentPeriodName}>
-          {children}
-        </ShellInner>
-      </TooltipProvider>
-    </MockSessionProvider>
+  const content = (
+    <TooltipProvider>
+      <ShellInner sessionUser={sessionUser} currentPeriodName={currentPeriodName}>
+        {children}
+      </ShellInner>
+    </TooltipProvider>
   );
+
+  // MockSessionProvider is strictly excluded from Production render paths.
+  if (mockRoleSwitcherEnabled) {
+    return <MockSessionProvider>{content}</MockSessionProvider>;
+  }
+
+  return content;
 }

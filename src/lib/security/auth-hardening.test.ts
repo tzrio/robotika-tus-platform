@@ -176,4 +176,26 @@ describe("Auth Hardening — Next.js 16 SSR Session Refresh Proxy", () => {
     expect(proxySrc).not.toContain("createSupabaseAdminClient");
     expect(proxySrc).not.toContain("SUPABASE_SECRET_KEY");
   });
+
+  it("excludes MockSessionProvider and mock persona fallback from Production portal shell and UserMenu", () => {
+    const shellSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/navigation/portal-shell.tsx"),
+      "utf8"
+    );
+    expect(shellSrc).toContain("if (mockRoleSwitcherEnabled)");
+    expect(shellSrc).not.toContain("Mock data · simulated role");
+
+    const userMenuSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/navigation/user-menu.tsx"),
+      "utf8"
+    );
+    expect(userMenuSrc).toContain("Session unavailable");
+    expect(userMenuSrc).not.toContain("persona.name");
+
+    const mockSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/lib/auth/mock-session.tsx"),
+      "utf8"
+    );
+    expect(mockSrc).toContain('process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ENABLE_MOCK_ROLE_SWITCHER === "true"');
+  });
 });
